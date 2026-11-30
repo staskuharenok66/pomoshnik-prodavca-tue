@@ -184,6 +184,16 @@ button,summary,.tab{touch-action:manipulation}
  .body{padding:0 14px 16px}
  header.glass{padding:18px 16px}
 }
+.svc.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.15)}
+.svc[open].glass{background:rgba(255,255,255,.2)}
+:root[data-theme="dark"] .svc.glass{background:rgba(255,255,255,.075)}
+.glass{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.svc.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+body::before,body::after{animation:none}
+.svc .snow{animation:none;filter:none}
+.svc .ic{animation:none}
+.svc[open] .ic{animation:swing 4s ease-in-out infinite alternate}
+@media (hover:hover){.svc:hover .ic{animation:swing 1.2s ease-in-out infinite alternate}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 </style>
@@ -216,8 +226,8 @@ button,summary,.tab{touch-action:manipulation}
 
 <footer>
   <div class="row" style="justify-content:center;margin-bottom:8px">
-    <button class="btn sm" id="export">Сохранить данные</button>
-    <button class="btn sm" id="import">Загрузить данные</button>
+    <button class="btn sm" id="export">Сохранить в файл</button>
+    <button class="btn sm" id="import">Загрузить из файла</button>
     <button class="btn sm danger" id="reset">Сбросить к начальным</button>
   </div>
   <div class="deco" aria-hidden="true">🎄🍊❄️🎁🔔⭐</div>
@@ -297,20 +307,30 @@ document.addEventListener('click',e=>{
   else if(t.dataset.delsvc){if(confirm('Удалить этот сервис?')){c.services=c.services.filter(x=>x.id!==t.dataset.delsvc);save();render()}}
 });
 $('#editMode').onclick=e=>{edit=!edit;e.currentTarget.setAttribute('aria-pressed',edit);e.currentTarget.classList.toggle('primary',edit);e.currentTarget.textContent=edit?'✅ Готово':'✏️ Редактирование';render()};
-$('#search').oninput=e=>{q=e.target.value;render()};
-$('#export').onclick=()=>ask('Сохранить данные',[['d','Скопируйте этот текст и сохраните в заметки','area']],{d:JSON.stringify(db)},()=>{});
-$('#import').onclick=()=>ask('Загрузить данные',[['d','Вставьте ранее сохранённый текст','area']],{},o=>{try{const d=JSON.parse(o.d);if(!Array.isArray(d)||!d.length)throw 0;db=d;cur=db[0].id;save();render();toast('Данные загружены')}catch(e){toast('Не удалось прочитать данные')}});
+let _st;$('#search').oninput=e=>{q=e.target.value;clearTimeout(_st);_st=setTimeout(()=>render(),140)};
+function mergeInto(t,arr){arr.forEach(c=>{const i=t.findIndex(x=>x.id===c.id);if(i<0)t.push(c);else c.services.forEach(s=>{const j=t[i].services.findIndex(x=>x.id===s.id);if(j<0)t[i].services.push(s);else t[i].services[j]=s})});return t}
+$('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='dop-servisy-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Файл сохранён')};
+const fin=document.createElement('input');fin.type='file';fin.accept='.json,application/json';fin.multiple=true;fin.style.display='none';document.body.appendChild(fin);
+$('#import').onclick=()=>{fin.value='';fin.click()};
+fin.onchange=async()=>{try{
+ let all=[];for(const f of fin.files){const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.cats;if(!Array.isArray(arr))throw 0;all=all.concat(arr)}
+ all=all.filter(c=>c&&c.name&&Array.isArray(c.services)).map(c=>({id:c.id||uid(),name:String(c.name),services:c.services.map(s=>({id:s.id||uid(),icon:s.icon||'🎁',title:String(s.title||''),price:String(s.price||''),short:String(s.short||''),pitch:String(s.pitch||''),items:Array.isArray(s.items)?s.items.map(String):[]}))}));
+ const m=mergeInto([],all);if(!m.length)throw 0;
+ const n=m.reduce((a,c)=>a+c.services.length,0);
+ if(db.length&&confirm('Добавить загруженные сервисы ('+n+') к существующим?\n\nОК — добавить к текущим\nОтмена — заменить всё новыми данными')){mergeInto(db,m)}else{db=m}
+ cur=m[0].id;save();render();toast('Загружено сервисов: '+n)
+}catch(e){toast('Не удалось прочитать файл')}};
 $('#reset').onclick=()=>{if(confirm('Вернуть начальный набор? Ваши изменения будут потеряны.')){db=defaults();cur=db[0].id;save();render()}};
 
 // гирлянда
 (function(){const g=$('#garland');g.innerHTML='<i></i>'.repeat(Math.ceil(innerWidth/38));addEventListener('resize',()=>{g.innerHTML='<i></i>'.repeat(Math.ceil(innerWidth/38))})})();
 // снег
 (function(){const cv=$('#snow'),x=cv.getContext('2d');let w,h,fl=[];
- function size(){w=cv.width=innerWidth;h=cv.height=innerHeight;fl=Array.from({length:Math.min(110,Math.floor(w/9))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*2.6+.8,v:Math.random()*.8+.3,p:Math.random()*6}))}
+ function size(){w=cv.width=innerWidth;h=cv.height=innerHeight;fl=Array.from({length:Math.min(60,Math.floor(w/14))},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*2.6+.8,v:Math.random()*.8+.3,p:Math.random()*6}))}
  size();addEventListener('resize',size);
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  (function tick(){x.clearRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.85)';
-  for(const f of fl){f.y+=f.v;f.p+=.01;f.x+=Math.sin(f.p)*.4;if(f.y>h+5){f.y=-5;f.x=Math.random()*w}if(f.r>2.9){x.font=(f.r*5)+'px serif';x.fillText('❄',f.x,f.y)}else{x.beginPath();x.arc(f.x,f.y,f.r,0,6.3);x.fill()}}
+  for(const f of fl){f.y+=f.v;f.p+=.01;f.x+=Math.sin(f.p)*.4;if(f.y>h+5){f.y=-5;f.x=Math.random()*w}if(f.r>3.2){x.font=(f.r*5)+'px serif';x.fillText('❄',f.x,f.y)}else{x.beginPath();x.arc(f.x,f.y,f.r,0,6.3);x.fill()}}
   requestAnimationFrame(tick)})()})();
 const snowCache={};
 function snowSVG(){
@@ -355,7 +375,7 @@ document.addEventListener('click',e=>{
  }
 });
 const baseRender=render;
-render=function(){baseRender();if(_lastCat!==cur){_lastCat=cur;document.querySelectorAll('.svc').forEach((e,i)=>{e.style.animation='rise .55s '+(i*70)+'ms cubic-bezier(.22,1,.36,1) backwards'})};document.querySelectorAll('.svc').forEach(e=>{const id=e.dataset.s;snowCache[id]=snowCache[id]||snowSVG();e.querySelector('summary').insertAdjacentHTML('beforeend',snowCache[id])})};
+render=function(){const _same=_lastCat===cur,_op=new Set([...document.querySelectorAll('.svc[open]')].map(e=>e.dataset.s));baseRender();if(_lastCat!==cur){_lastCat=cur;document.querySelectorAll('.svc').forEach((e,i)=>{if(i<10)e.style.animation='rise .55s '+(i*70)+'ms cubic-bezier(.22,1,.36,1) backwards'})};document.querySelectorAll('.svc').forEach(e=>{const id=e.dataset.s;snowCache[id]=snowCache[id]||snowSVG();e.querySelector('summary').insertAdjacentHTML('beforeend',snowCache[id]);if(_same&&_op.has(id))e.open=true})};
 $('header.glass').insertAdjacentHTML('beforeend',snowSVG());
 (function(){const cnt=$('#count'),p=v=>String(v).padStart(2,'0');
  function tick(){const n=new Date();if(n.getMonth()===0&&n.getDate()<=10){cnt.textContent='🎉 С Новым годом!';return}
